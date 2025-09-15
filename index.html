@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Artelio</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f8f8f8;
+    }
+
+    header {
+      background: #e60023;
+      color: #fff;
+      padding: 15px;
+      text-align: center;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .search-box {
+      margin: 15px auto;
+      text-align: center;
+    }
+
+    .search-box input {
+      width: 60%;
+      padding: 10px;
+      border: none;
+      border-radius: 20px;
+      font-size: 16px;
+      outline: none;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+
+    .gallery {
+      column-count: 4;
+      column-gap: 15px;
+      padding: 20px;
+    }
+
+    .gallery img {
+      width: 100%;
+      margin-bottom: 15px;
+      border-radius: 12px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      transition: transform 0.3s;
+      break-inside: avoid;
+      cursor: pointer;
+    }
+
+    .gallery img:hover {
+      transform: scale(1.05);
+    }
+
+    .loading {
+      text-align: center;
+      padding: 20px;
+      font-size: 18px;
+      color: #555;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.9);
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+    }
+
+    .lightbox img {
+      max-width: 90%;
+      max-height: 80%;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+      margin-bottom: 15px;
+    }
+
+    .download-btn, .nav-btn {
+      background: #e60023;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      margin: 5px;
+      transition: background 0.3s;
+    }
+
+    .download-btn:hover, .nav-btn:hover {
+      background: #b8001a;
+    }
+
+    .nav-controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    @media (max-width: 768px) {
+      .gallery { column-count: 2; }
+    }
+
+    @media (max-width: 480px) {
+      .gallery { column-count: 1; }
+    }
+  </style>
+</head>
+<body>
+  <header>Artelio</header>
+
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="search">
+  </div>
+
+  <div class="gallery" id="gallery"></div>
+  <div class="loading" id="loading"></div>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox">
+    <img id="lightboxImg" src="" alt="عرض الصورة">
+    <div class="nav-controls">
+      <button class="nav-btn" id="prevBtn">Prev</button>
+      <a id="downloadLink" download>
+        <button class="download-btn">Download</button>
+      </a>
+      <button class="nav-btn" id="nextBtn">Next</button>
+    </div>
+  </div>
+
+  <script>
+    const gallery = document.getElementById("gallery");
+    const loading = document.getElementById("loading");
+    const searchInput = document.getElementById("searchInput");
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightboxImg");
+    const downloadLink = document.getElementById("downloadLink");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    let isLoading = false;
+    let query = "random";
+    let page = 1;
+    let imagesData = [];
+    let currentIndex = 0;
+
+    const ACCESS_KEY = "t_sKy6VWrV8KMRDy-1b76DQIKNLUIakGhoyV2NMv7Jk";
+
+    async function loadImages() {
+      if (isLoading) return;
+      isLoading = true;
+      loading.style.display = "block";
+
+      try {
+        let url;
+        if (query === "random") {
+          url = `https://api.unsplash.com/photos/random?count=12&client_id=${ACCESS_KEY}`;
+        } else {
+          url = `https://api.unsplash.com/search/photos?page=${page}&query=${query}&per_page=12&client_id=${ACCESS_KEY}`;
+        }
+
+        let response = await fetch(url);
+        let data = await response.json();
+        let results = query === "random" ? data : data.results;
+
+        results.forEach((img, index) => {
+          imagesData.push(img);
+          let imageElement = document.createElement("img");
+          imageElement.src = img.urls.small;
+          imageElement.alt = img.alt_description || "صورة";
+          let thisIndex = imagesData.length - 1;
+
+          imageElement.addEventListener("click", () => {
+            showImage(thisIndex);
+          });
+          gallery.appendChild(imageElement);
+        });
+
+        page++;
+      } catch (error) {
+        console.error("خطأ أثناء تحميل الصور:", error);
+      } finally {
+        loading.style.display = "none";
+        isLoading = false;
+      }
+    }
+
+    function showImage(index) {
+      currentIndex = index;
+      let img = imagesData[index];
+      lightboxImg.src = img.urls.full;
+      downloadLink.href = img.urls.full;
+      lightbox.style.display = "flex";
+    }
+
+    prevBtn.addEventListener("click", () => {
+      if (currentIndex > 0) {
+        showImage(currentIndex - 1);
+      }
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (currentIndex < imagesData.length - 1) {
+        showImage(currentIndex + 1);
+      }
+    });
+
+    searchInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") {
+        query = searchInput.value.trim() || "random";
+        page = 1;
+        gallery.innerHTML = "";
+        imagesData = [];
+        loadImages();
+      }
+    });
+
+    window.addEventListener("scroll", () => {
+      if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 100) {
+        loadImages();
+      }
+    });
+
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) {
+        lightbox.style.display = "none";
+      }
+    });
+
+    loadImages();
+  </script>
+</body>
+</html>
